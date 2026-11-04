@@ -26,7 +26,7 @@ npx wrangler whoami
 npm run db:migrate:remote
 ```
 
-10 テーブル + シード(9 伝道会 / 9 護摩供 / 84 集計項目 / `report_settings` 初期行 / `app_settings.active_ceremony_id=1`)が入る。
+10 テーブル + シード(9 伝道会 / 10 護摩供 / 93 集計項目 / 泉珠収天護摩供の集計日 / `report_settings` 初期行 / `app_settings.active_ceremony_id=1`)が入る。
 
 ### 3. 環境変数とシークレット投入
 
@@ -36,9 +36,10 @@ npm run db:migrate:remote
 [vars]
 AUTHENTIK_ISSUER = "https://auth.showway.biz/application/o/dailytally2/"
 AUTHENTIK_CLIENT_ID = "..."
-REPORT_REMOTE_SUBMIT = "false"
-# TENDO_ACCOUNT = ""
-# REPORT_NOTIFY_FROM = "Dailytally <notify@example.com>"
+REPORT_REMOTE_SUBMIT = "true"
+TENDO_ACCOUNT = "shigurenoki"
+REPORT_NOTIFY_FROM = "Dailytally2 <notify@showway.biz>"
+MASTERS_URL = "https://osystem-masters.kusanaginoturugi.workers.dev"
 # REPORT_ONLINE_FORM_URL = ""
 # REPORT_ONLINE_FILE_FIELD = "up_file[]"
 ```
@@ -52,7 +53,9 @@ npx wrangler secret put TENDO_PASSWORD --name dailytally2
 npx wrangler secret put RESEND_API_KEY --name dailytally2
 ```
 
-`REPORT_REMOTE_SUBMIT` (tendo 実送信フラグ) は並走中は **`false`** にしておく。動作確認後、旧から切り替えるタイミングで `true` に設定する。
+`REPORT_REMOTE_SUBMIT` (tendo 実送信フラグ) は並走中は **`false`** にしておく。動作確認後、旧から切り替えるタイミングで `true` に設定する。切替は済んでいて、現在の `wrangler.toml` は `true`。
+
+`REPORT_NOTIFY_FROM` のドメインは、`RESEND_API_KEY` と同じ Resend チームで認証済みにしておく。未認証だと事務局メールが 403 で失敗する。
 
 ### 4. デプロイ
 
@@ -103,7 +106,7 @@ npx wrangler d1 execute dailytally2 --remote --file migration.sql
 
 ## 並走で踏みやすい地雷
 
-- **cron 二重発火**: 旧・新ともに `*/15 * * * *` cron が動くため、`REPORT_REMOTE_SUBMIT=true` を両方で有効にすると tendo へ二重送信される。新側は当面 `false` のまま。
+- **cron 二重発火**: 旧 (`*/15 * * * *`)・新 (`*/5 * * * *`) ともに cron が動くため、`REPORT_REMOTE_SUBMIT=true` を両方で有効にすると tendo へ二重送信される。並走中は新側を `false` にしておく。
 - **secrets の控え**: `wrangler secret list --name dailytally` で名前は出るが値は出ない。`TENDO_PASSWORD` 等の控えが無いなら再発行を先に手配する。
 - **authentik Redirect URI**: Provider に新 URI を追加し忘れるとログインが通らない。
 - **ブラウザのセッション残り**: 旧 Dailytally に admin でログインしていた状態で新側にアクセスしても自動的にはログインされない。`/auth/login` を踏み直す。

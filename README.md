@@ -3,7 +3,7 @@
 旧 [Dailytally](../Dailytally) の作り直し版。基本機能はそのままで、テーブル設計を正規化した「普通の DB ウェブアプリケーション」構造にしている。
 
 - ランタイム: Cloudflare Workers + D1 + Browser Rendering
-- ストレージ: D1 を正規化テーブルで使用 (`fellowships`, `ceremonies`, `tally_items`, `tallies`, `fellowship_targets`, `summary_target_overrides`, `report_settings`, `report_history`, `app_settings`)
+- ストレージ: D1 を正規化テーブルで使用 (`fellowships`, `ceremonies`, `tally_items`, `tallies`, `fellowship_targets`, `summary_target_overrides`, `report_settings`, `report_history`, `app_settings`, `ceremony_tally_dates`)
 - 認証: authentik OIDC。必須設定が欠けている場合は HTTP 503
 - フロント: 素の JS / HTML / CSS (旧版を新 API に合わせて書き直し)
 
@@ -11,6 +11,7 @@
 
 ```
 dailytally2/
+├── docs/               運用メモ (依存更新・脆弱性点検の記録)
 ├── migrations/         D1 スキーマと初期データ
 ├── public/             ブラウザに配信される静的アセット (index.html / app.js / style.css)
 ├── scripts/            移行スクリプト等
@@ -19,6 +20,7 @@ dailytally2/
 │   ├── routes/         /api/* と /auth/* のハンドラ
 │   ├── services/       護摩供・集計・目標・報告・PDF・送信
 │   └── worker.js       エントリポイント (fetch / scheduled)
+├── test/               node --test のテスト
 ├── package.json
 └── wrangler.toml
 ```
@@ -26,15 +28,15 @@ dailytally2/
 ## できること
 
 - 9 つの伝道会ごとに、指定期間の累計値を入力
-- 9 種類の護摩供を切り替えて管理
+- 10 種類の護摩供を切り替えて管理
 - 護摩供ごとに項目・単位を分けて持つ (`tally_items` テーブル)
 - 合計ページで日次合計と最終値を確認
 - 護摩供別の週開始日 / 最終日 / 得道者数開始日を設定
 - 個別目標 (伝道会ごと) と合計目標の上書き
 - A4 横 PDF を Browser Rendering で生成
 - tendo.net への自動 / 手動送信、Resend でのメール通知
-- authentik (OIDC) ログインまたは SSO ヘッダによる権限制御
-- 15 分 cron で送信時刻に到達したか判定
+- authentik (OIDC) ログインと、authentik のグループによる権限制御
+- 5 分 cron で送信時刻に到達したか判定
 
 ## セットアップ
 
@@ -50,7 +52,7 @@ dailytally2/
    npx wrangler d1 create dailytally2
    ```
 
-3. 表示された `database_id` を `wrangler.toml` の `database_id` に貼り付ける (現在は `REPLACE_WITH_REAL_ID`)
+3. 表示された `database_id` を `wrangler.toml` の `database_id` に貼り付ける
 
 4. ローカルにマイグレーションを適用
 
@@ -84,9 +86,10 @@ dailytally2/
 [vars]
 AUTHENTIK_ISSUER = "https://auth.showway.biz/application/o/dailytally2/"
 AUTHENTIK_CLIENT_ID = "..."
-REPORT_REMOTE_SUBMIT = "false"
-# TENDO_ACCOUNT = ""
-# REPORT_NOTIFY_FROM = "Dailytally <notify@example.com>"
+REPORT_REMOTE_SUBMIT = "true"
+TENDO_ACCOUNT = "shigurenoki"
+REPORT_NOTIFY_FROM = "Dailytally2 <notify@showway.biz>"
+MASTERS_URL = "https://osystem-masters.kusanaginoturugi.workers.dev"
 # REPORT_ONLINE_FORM_URL = ""
 # REPORT_ONLINE_FILE_FIELD = "up_file[]"
 ```
@@ -126,7 +129,7 @@ npx wrangler d1 execute dailytally2 --remote --file migration.sql
 | --- | --- | --- |
 | GET  | `/api/me` | 現在のログインユーザー |
 | GET  | `/api/bootstrap` | 初期表示に必要な全データ |
-| POST | `/api/active-ceremony` | 現在の護摩供を切替 |
+| POST | `/api/active-ceremony` | 現在の護摩供を切替 (admin) |
 | POST | `/api/ceremony-settings` | 護摩供の期間設定 (admin) |
 | POST | `/api/tallies` | 集計値を更新 |
 | POST | `/api/fellowship-targets` | 伝道会別目標を更新 |
@@ -134,12 +137,15 @@ npx wrangler d1 execute dailytally2 --remote --file migration.sql
 | POST | `/api/report-settings` | オンライン報告設定 (admin) |
 | GET  | `/api/report-pdf` | 集計 PDF を生成 (admin) |
 | POST | `/api/report-send` | 手動送信を実行 (admin) |
+| POST | `/api/sync/masters` | osystem-masters から伝道会を同期 (admin) |
+| GET  | `/api/fellowships/all` | 無効を含む全伝道会 (admin) |
+| POST | `/api/fellowships/enabled` | 伝道会の有効/無効を切替 (admin) |
 
 詳細な権限制御は [SSO_SPEC.md](SSO_SPEC.md) を参照。
 
 ## オンライン報告
 
-旧 Dailytally と同じく、管理ページで送信時刻・送信者名・伝道会名・通知先メールを設定。15 分間隔の cron で `report_settings.send_time` を判定し、開始日から最終日まで毎日 23:55 に自動送信する。
+管理ページで送信者名・伝道会名・伝道会コード・通知先メールを設定する。送信時刻は 23:55 固定で、管理ページでは変更できない。5 分間隔の cron で `report_settings.send_time` を判定し、開始日から最終日まで毎日 23:55 に自動送信する。集計日を個別に持つ護摩供 (`ceremony_tally_dates`) は、その集計日だけ自動送信する。
 
 tendo.net への実送信は `REPORT_REMOTE_SUBMIT=true` のときのみ走る。送信ボタンは常に `mirokuji` (弥勒寺へ送信)。
 
@@ -158,3 +164,4 @@ tendo.net への実送信は `REPORT_REMOTE_SUBMIT=true` のときのみ走る�
 - `31407` かながわ準総壇
 - `32204` 富士山準総壇
 - `32205` 駿天準総壇
+- `31901` 山梨伝道会
