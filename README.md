@@ -1,6 +1,6 @@
 # dailytally2
 
-旧 [Dailytally](../Dailytally) の作り直し版。基本機能はそのままで、テーブル設計を正規化した「普通の DB ウェブアプリケーション」構造にしている。
+旧 [Dailytally](https://github.com/kusanaginoturugi/Dailytally) の作り直し版。基本機能はそのままで、テーブル設計を正規化した「普通の DB ウェブアプリケーション」構造にしている。
 
 - ランタイム: Cloudflare Workers + D1 + Browser Rendering
 - ストレージ: D1 を正規化テーブルで使用 (`fellowships`, `ceremonies`, `tally_items`, `tallies`, `fellowship_targets`, `summary_target_overrides`, `report_settings`, `report_history`, `app_settings`, `ceremony_tally_dates`)
