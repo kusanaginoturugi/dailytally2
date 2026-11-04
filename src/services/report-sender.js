@@ -275,6 +275,20 @@ async function sendNotification(env, settings, subject, body, attachment = null)
   }
 }
 
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function recordMailFailure(env, sendKey, ceremony, message) {
+  await appendReportHistory(env.DB, {
+    sentAt: formatJSTTimestamp(),
+    sendKey,
+    status: "メール失敗",
+    message,
+    ceremonyId: ceremony.id,
+  });
+}
+
 async function generateReportPdf(env, ceremony, options) {
   let lastError;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -284,8 +298,7 @@ async function generateReportPdf(env, ceremony, options) {
       lastError = error;
     }
   }
-  const detail = lastError instanceof Error ? lastError.message : String(lastError);
-  throw new Error(`PDFの生成に3回失敗しました: ${detail}`);
+  throw new Error(`PDFの生成に3回失敗しました: ${errorMessage(lastError)}`);
 }
 
 async function sendReport(env, ceremony, settings, sendKey, startMessage, options = {}) {
@@ -299,6 +312,7 @@ async function sendReport(env, ceremony, settings, sendKey, startMessage, option
     ceremonyId: ceremony.id,
   });
 
+  let result;
   let pdfBuffer = null;
   const attachment = () => pdfBuffer
     ? {
@@ -310,25 +324,9 @@ async function sendReport(env, ceremony, settings, sendKey, startMessage, option
   try {
     pdfBuffer = await generateReportPdf(env, ceremony, options);
     const cookie = await tendoLogin(env);
-    const result = await submitOnlineReport(env, ceremony, settings, cookie, pdfBuffer);
-    const successAt = formatJSTTimestamp();
-    await updateReportSuccess(env.DB, { lastSuccessAt: successAt, lastSentKey: sendKey });
-    await appendReportHistory(env.DB, {
-      sentAt: successAt,
-      sendKey,
-      status: result.confirmed ? "成功確認済み" : "送信結果未確認",
-      message: result.summary,
-      ceremonyId: ceremony.id,
-    });
-    await sendNotification(
-      env,
-      settings,
-      summaryMailSubject(ceremony),
-      `${result.confirmed ? "送信完了" : "送信結果未確認"}: ${successAt}\n${result.summary}`,
-      attachment(),
-    );
+    result = await submitOnlineReport(env, ceremony, settings, cookie, pdfBuffer);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     const failedAt = formatJSTTimestamp();
     const failedOperation = pdfBuffer ? "アドバンスドページへの送信" : "PDFの生成";
     await updateReportError(env.DB, message);
@@ -339,14 +337,44 @@ async function sendReport(env, ceremony, settings, sendKey, startMessage, option
       message,
       ceremonyId: ceremony.id,
     });
+    try {
+      await sendNotification(
+        env,
+        settings,
+        "【毎日集計】送信失敗",
+        `${failedOperation}に失敗しました。\n\n護摩供: ${ceremony.name}\n失敗時刻: ${failedAt}\n\nエラー内容:\n${message}\n\n手動送信が必要です。`,
+        attachment(),
+      );
+    } catch (mailError) {
+      // 通知メールが失敗しても、元のエラーをそのまま返す。
+      await recordMailFailure(env, sendKey, ceremony, `${errorMessage(mailError)}\n(送信失敗の通知メール。${failedOperation}のエラー: ${message})`);
+    }
+    throw error;
+  }
+
+  const successAt = formatJSTTimestamp();
+  await updateReportSuccess(env.DB, { lastSuccessAt: successAt, lastSentKey: sendKey });
+  await appendReportHistory(env.DB, {
+    sentAt: successAt,
+    sendKey,
+    status: result.confirmed ? "成功確認済み" : "送信結果未確認",
+    message: result.summary,
+    ceremonyId: ceremony.id,
+  });
+
+  // tendo.net への送信は済んでいるので、メールが失敗しても再送させない。
+  try {
     await sendNotification(
       env,
       settings,
-      "【毎日集計】送信失敗",
-      `${failedOperation}に失敗しました。\n\n護摩供: ${ceremony.name}\n失敗時刻: ${failedAt}\n\nエラー内容:\n${message}\n\n手動送信が必要です。`,
+      summaryMailSubject(ceremony),
+      `${result.confirmed ? "送信完了" : "送信結果未確認"}: ${successAt}\n${result.summary}`,
       attachment(),
     );
-    throw error;
+  } catch (mailError) {
+    const message = `${errorMessage(mailError)}\n(tendo.net への送信は完了済み。再送は不要)`;
+    await updateReportError(env.DB, message);
+    await recordMailFailure(env, sendKey, ceremony, message);
   }
 }
 
