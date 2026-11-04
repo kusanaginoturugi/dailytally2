@@ -1,5 +1,4 @@
 // dailytally2 frontend
-const REFRESH_INTERVAL_MS = 15000;
 const ACTIVE_TAB_KEY = "daily-tally2-active-tab";
 const REPORT_SEND_TIME = "23:55";
 const APP_URL = "https://dailytally2.kusanaginoturugi.workers.dev/";
@@ -94,7 +93,9 @@ async function init() {
   await bootstrap();
   activeTab = getSavedActiveTab();
   render();
-  setInterval(refreshActiveCeremony, REFRESH_INTERVAL_MS);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshActiveCeremony();
+  });
 }
 
 async function bootstrap() {
@@ -609,6 +610,7 @@ function renderTabs() {
       activeTab = name;
       localStorage.setItem(ACTIVE_TAB_KEY, activeTab);
       render();
+      refreshActiveCeremony();
     });
     tabButtons.appendChild(button);
   }
@@ -621,6 +623,7 @@ function renderTabs() {
     activeTab = "summary";
     localStorage.setItem(ACTIVE_TAB_KEY, activeTab);
     render();
+    refreshActiveCeremony();
   });
   tabButtons.appendChild(summaryButton);
 
@@ -633,6 +636,7 @@ function renderTabs() {
       activeTab = "admin";
       localStorage.setItem(ACTIVE_TAB_KEY, activeTab);
       render();
+      refreshActiveCeremony();
     });
     tabButtons.appendChild(adminButton);
   }
