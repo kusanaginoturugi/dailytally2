@@ -143,7 +143,7 @@ npx wrangler d1 execute dailytally2 --remote --file migration.sql
 
 tendo.net への実送信は `REPORT_REMOTE_SUBMIT=true` のときのみ走る。送信ボタンは常に `mirokuji` (弥勒寺へ送信)。
 
-送信後は Resend で通知先メールへ集計表 PDF を送る (`RESEND_API_KEY` と通知先メールが両方あるときのみ)。tendo.net への送信に失敗したときは送信履歴に「失敗」を残し、失敗通知を送る。tendo.net への送信後にメールだけ失敗したときは送信履歴に「メール失敗」を残す。この場合 tendo.net への送信は済んでいるので再送しない。
+送信後は Resend で通知先メールへ集計表 PDF を送る (`RESEND_API_KEY` と通知先メールが両方あるときのみ)。tendo.net への送信に失敗したときは送信履歴に「失敗」を残し、失敗通知を送る。メールを送れたときは送信履歴に「メール送信済み」と宛先・Resend のメール ID を残す。tendo.net への送信後にメールだけ失敗したときは送信履歴に「メール失敗」を残す。この場合 tendo.net への送信は済んでいるので再送しない。
 
 ## コードメモ
 

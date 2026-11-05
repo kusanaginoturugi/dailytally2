@@ -254,7 +254,7 @@ function toBase64(data) {
 
 async function sendNotification(env, settings, subject, body, attachment = null) {
   if (!env.RESEND_API_KEY || !settings.notifyEmail) {
-    return;
+    return null;
   }
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -273,20 +273,28 @@ async function sendNotification(env, settings, subject, body, attachment = null)
   if (!response.ok) {
     throw new Error(`事務局メールの送信に失敗しました (${response.status}): ${await response.text()}`);
   }
+  const data = await response.json().catch(() => ({}));
+  return { to: settings.notifyEmail, id: data.id || "(不明)" };
 }
 
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function recordMailFailure(env, sendKey, ceremony, message) {
+async function recordMail(env, sendKey, ceremony, status, message) {
   await appendReportHistory(env.DB, {
     sentAt: formatJSTTimestamp(),
     sendKey,
-    status: "メール失敗",
+    status,
     message,
     ceremonyId: ceremony.id,
   });
+}
+
+async function recordMailSent(env, sendKey, ceremony, sent, label) {
+  if (sent) {
+    await recordMail(env, sendKey, ceremony, "メール送信済み", `${label} / to=${sent.to}, id=${sent.id}`);
+  }
 }
 
 async function generateReportPdf(env, ceremony, options) {
@@ -338,16 +346,17 @@ async function sendReport(env, ceremony, settings, sendKey, startMessage, option
       ceremonyId: ceremony.id,
     });
     try {
-      await sendNotification(
+      const sent = await sendNotification(
         env,
         settings,
         "【毎日集計】送信失敗",
         `${failedOperation}に失敗しました。\n\n護摩供: ${ceremony.name}\n失敗時刻: ${failedAt}\n\nエラー内容:\n${message}\n\n手動送信が必要です。`,
         attachment(),
       );
+      await recordMailSent(env, sendKey, ceremony, sent, "送信失敗の通知メール");
     } catch (mailError) {
       // 通知メールが失敗しても、元のエラーをそのまま返す。
-      await recordMailFailure(env, sendKey, ceremony, `${errorMessage(mailError)}\n(送信失敗の通知メール。${failedOperation}のエラー: ${message})`);
+      await recordMail(env, sendKey, ceremony, "メール失敗", `${errorMessage(mailError)}\n(送信失敗の通知メール。${failedOperation}のエラー: ${message})`);
     }
     throw error;
   }
@@ -364,17 +373,18 @@ async function sendReport(env, ceremony, settings, sendKey, startMessage, option
 
   // tendo.net への送信は済んでいるので、メールが失敗しても再送させない。
   try {
-    await sendNotification(
+    const sent = await sendNotification(
       env,
       settings,
       summaryMailSubject(ceremony),
       `${result.confirmed ? "送信完了" : "送信結果未確認"}: ${successAt}\n${result.summary}`,
       attachment(),
     );
+    await recordMailSent(env, sendKey, ceremony, sent, "集計 PDF のメール");
   } catch (mailError) {
     const message = `${errorMessage(mailError)}\n(tendo.net への送信は完了済み。再送は不要)`;
     await updateReportError(env.DB, message);
-    await recordMailFailure(env, sendKey, ceremony, message);
+    await recordMail(env, sendKey, ceremony, "メール失敗", message);
   }
 }
 
