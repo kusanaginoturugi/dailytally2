@@ -59,6 +59,7 @@ export async function buildSummaryReportHtml(db, ceremonyId, options = {}) {
     summaryOverrides,
     tallyDates,
     today: options.reportDate,
+    showUpcoming: !options.reportDate,
   });
   const rows = [];
 

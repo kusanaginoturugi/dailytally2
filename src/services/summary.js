@@ -28,10 +28,10 @@ function getCarriedValue(index, fellowshipId, itemId, weekDates, untilDate) {
   return carried;
 }
 
-export function buildSummary({ ceremony, items, fellowships, tallies, fellowshipTargets, summaryOverrides, tallyDates = [], today = todayISO() }) {
+export function buildSummary({ ceremony, items, fellowships, tallies, fellowshipTargets, summaryOverrides, tallyDates = [], today = todayISO(), showUpcoming = true }) {
   const weekDates = tallyDates.length ? tallyDates.map((entry) => entry.date) : listDatesInRange(ceremony.beginAt, ceremony.endAt);
   const dailyDates = ceremony.endAt ? weekDates.filter((date) => date < ceremony.endAt) : weekDates;
-  const firstTallyDate = tallyDates.find((entry) => !entry.isFinal)?.date || dailyDates[0];
+  const nextTallyDate = dailyDates.find((date) => date > today);
   const talliesIndex = buildTalliesIndex(tallies);
   const fellowshipTargetIndex = new Map(
     fellowshipTargets.map((t) => [`${t.fellowshipId}:${t.itemId}`, t.value]),
@@ -39,9 +39,8 @@ export function buildSummary({ ceremony, items, fellowships, tallies, fellowship
   const overrideIndex = new Map(summaryOverrides.map((o) => [o.itemId, o.value]));
 
   const dailyTotals = dailyDates.map((date) => {
-    // 泉珠収天護摩供は、最初の集計日だけ事前入力分を確認できるようにする。
-    const showPreEnteredFirstTally = ceremony.id === 10 && date === firstTallyDate;
-    if (date > today && !showPreEnteredFirstTally) {
+    const showNextTally = showUpcoming && ceremony.id === 10 && date === nextTallyDate;
+    if (date > today && !showNextTally) {
       return { date, totals: null };
     }
     const totals = Object.fromEntries(items.map((item) => [item.id, 0]));

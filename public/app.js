@@ -393,8 +393,8 @@ function getDayTotals(date) {
 }
 
 function getCumulativeDayTotals(date) {
-  const firstTallyDate = (state.activeCeremonyData.tallyDates || []).find((entry) => !entry.isFinal)?.date;
-  if (getActiveCeremony()?.id === 10 && date === firstTallyDate) return getDayTotals(date);
+  const nextTallyDate = (state.activeCeremonyData.tallyDates || []).find((entry) => !entry.isFinal && entry.date > todayISO())?.date;
+  if (getActiveCeremony()?.id === 10 && date === nextTallyDate) return getDayTotals(date);
   return date <= todayISO() ? getDayTotals(date) : null;
 }
 
