@@ -31,7 +31,7 @@ function getCarriedValue(index, fellowshipId, itemId, weekDates, untilDate) {
 export function buildSummary({ ceremony, items, fellowships, tallies, fellowshipTargets, summaryOverrides, tallyDates = [], today = todayISO(), showUpcoming = true }) {
   const weekDates = tallyDates.length ? tallyDates.map((entry) => entry.date) : listDatesInRange(ceremony.beginAt, ceremony.endAt);
   const dailyDates = ceremony.endAt ? weekDates.filter((date) => date < ceremony.endAt) : weekDates;
-  const nextTallyDate = dailyDates.find((date) => date > today);
+  const nextTallyDate = dailyDates.find((date) => date >= today);
   const talliesIndex = buildTalliesIndex(tallies);
   const fellowshipTargetIndex = new Map(
     fellowshipTargets.map((t) => [`${t.fellowshipId}:${t.itemId}`, t.value]),
