@@ -14,6 +14,7 @@ import {
   listAllItemsByCeremony,
   listCeremonies,
   areFellowshipTargetsLocked,
+  isEditableScheduledTallyDate,
   setActiveCeremonyId,
   updateCeremonyDates,
 } from "../services/ceremonies.js";
@@ -205,6 +206,9 @@ async function handleTallies(request, env) {
   const tallyDates = await listCeremonyTallyDates(env.DB, ceremonyId);
   if (tallyDates.length && !tallyDates.some((tallyDate) => tallyDate.date === date)) {
     return badRequest("この護摩供の集計日ではありません");
+  }
+  if (ceremonyId === 10 && !isEditableScheduledTallyDate(tallyDates, date)) {
+    return badRequest("現在の集計日以外は入力できません。画面を再読み込みしてください。");
   }
   const fellowship = await getFellowshipByName(env.DB, fellowshipName);
   if (!fellowship) return badRequest("unknown fellowship");

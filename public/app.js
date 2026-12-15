@@ -748,6 +748,10 @@ function renderInputPage(fellowshipName) {
   const ceremony = getActiveCeremony();
   const items = getActiveItems();
   const editable = canEditFellowship(fellowshipName);
+  const currentScheduledDate = ceremony?.id === 10
+    ? (state.activeCeremonyData.tallyDates || []).find((entry) => entry.date >= todayISO())?.date
+    : null;
+  const canEditTallyDate = (date) => editable && (ceremony?.id === 10 ? date === currentScheduledDate : date >= todayISO());
   const tallySaveControls = content.querySelector("#tallySaveControls");
   const saveTalliesButton = content.querySelector("#saveTalliesButton");
   const tallySaveResult = content.querySelector("#tallySaveResult");
@@ -879,7 +883,7 @@ function renderInputPage(fellowshipName) {
     for (const item of items) {
       const td = document.createElement("td");
       const current = getTallyValue(fellowship.id, item.id, date.id);
-      const canEditDate = editable && date.id >= todayISO();
+      const canEditDate = canEditTallyDate(date.id);
       if (canEditDate) {
         appendTallyInput(
           td,
@@ -905,7 +909,7 @@ function renderInputPage(fellowshipName) {
     const td = document.createElement("td");
     const finalDate = getFinalDate();
     const finalValue = getTallyValue(fellowship.id, item.id, finalDate);
-    const canEditDate = editable && finalDate >= todayISO();
+    const canEditDate = canEditTallyDate(finalDate);
     if (canEditDate) {
       appendTallyInput(
         td,

@@ -42,6 +42,10 @@ export function areFellowshipTargetsLocked(ceremony, today = todayISO()) {
   return Boolean(ceremony.targetsLockedAt) || Boolean(ceremony.beginAt && today > ceremony.beginAt);
 }
 
+export function isEditableScheduledTallyDate(tallyDates, date, today = todayISO()) {
+  return tallyDates.find((entry) => entry.date >= today)?.date === date;
+}
+
 export async function listCeremonies(db) {
   const { results } = await db
     .prepare("SELECT * FROM ceremonies ORDER BY sort_order ASC, id ASC")

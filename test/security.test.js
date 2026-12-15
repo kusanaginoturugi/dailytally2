@@ -4,8 +4,18 @@ import worker from "../src/worker.js";
 import { canWriteAdmin, canWriteFellowship } from "../src/lib/auth.js";
 import { SESSION_COOKIE_NAME, createSignedCookieValue } from "../src/lib/cookies.js";
 import { handleApi } from "../src/routes/api.js";
-import { areFellowshipTargetsLocked } from "../src/services/ceremonies.js";
+import { areFellowshipTargetsLocked, isEditableScheduledTallyDate } from "../src/services/ceremonies.js";
 import { isReportDue, scheduledReportDate } from "../src/services/reports.js";
+
+test("Senshu Shuten permits only the current scheduled input date", () => {
+  const dates = [{ date: "2026-12-15" }, { date: "2027-01-15" }, { date: "2027-03-21", isFinal: true }];
+  assert.equal(isEditableScheduledTallyDate(dates, "2026-12-15", "2026-12-15"), true);
+  assert.equal(isEditableScheduledTallyDate(dates, "2027-01-15", "2026-12-15"), false);
+  assert.equal(isEditableScheduledTallyDate(dates, "2026-12-15", "2026-12-16"), false);
+  assert.equal(isEditableScheduledTallyDate(dates, "2027-01-15", "2026-12-16"), true);
+  assert.equal(isEditableScheduledTallyDate(dates, "2027-03-21", "2027-03-21"), true);
+  assert.equal(isEditableScheduledTallyDate(dates, "2027-03-21", "2027-03-22"), false);
+});
 
 test("fellowship targets can be locked before a ceremony begins", () => {
   assert.equal(
