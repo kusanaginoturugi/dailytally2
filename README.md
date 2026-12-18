@@ -137,6 +137,7 @@ npx wrangler d1 execute dailytally2 --remote --file migration.sql
 | POST | `/api/report-settings` | オンライン報告設定 (admin) |
 | GET  | `/api/report-pdf` | 集計 PDF を生成 (admin) |
 | POST | `/api/report-send` | 手動送信を実行 (admin) |
+| POST | `/api/report-send-through-date` | `reportDate` (YYYY-MM-DD) までの集計を手動送信 (admin、画面からは使わない) |
 | POST | `/api/sync/masters` | osystem-masters から伝道会を同期 (admin) |
 | GET  | `/api/fellowships/all` | 無効を含む全伝道会 (admin) |
 | POST | `/api/fellowships/enabled` | 伝道会の有効/無効を切替 (admin) |
@@ -149,7 +150,7 @@ npx wrangler d1 execute dailytally2 --remote --file migration.sql
 
 tendo.net への実送信は `REPORT_REMOTE_SUBMIT=true` のときのみ走る。送信ボタンは常に `mirokuji` (弥勒寺へ送信)。
 
-送信後は Resend で通知先メールへ集計表 PDF を送る (`RESEND_API_KEY` と通知先メールが両方あるときのみ)。tendo.net への送信に失敗したときは送信履歴に「失敗」を残し、失敗通知を送る。メールを送れたときは送信履歴に「メール送信済み」と宛先・Resend のメール ID を残す。tendo.net への送信後にメールだけ失敗したときは送信履歴に「メール失敗」を残す。この場合 tendo.net への送信は済んでいるので再送しない。
+送信前に集計表 PDF を生成する。PDF の生成は 3 回まで試す。送信後は Resend で通知先メールへ集計表 PDF を送る (`RESEND_API_KEY` と通知先メールが両方あるときのみ)。PDF の生成か tendo.net への送信に失敗したときは送信履歴に「失敗」を残し、どちらで失敗したかを書いた失敗通知を送る。PDF を生成できていれば失敗通知にも添付する。メールを送れたときは送信履歴に「メール送信済み」と宛先・Resend のメール ID を残す。tendo.net への送信後にメールだけ失敗したときは送信履歴に「メール失敗」を残す。この場合 tendo.net への送信は済んでいるので再送しない。
 
 ## コードメモ
 
