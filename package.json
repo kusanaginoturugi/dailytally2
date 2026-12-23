@@ -14,7 +14,7 @@
     "migrate-v1:remote": "node scripts/migrate-from-v1.mjs --remote"
   },
   "devDependencies": {
-    "@cloudflare/puppeteer": "^1.4.0",
+    "@cloudflare/puppeteer": "^3.0.0",
     "wrangler": "^4.176.0"
   },
   "overrides": {
